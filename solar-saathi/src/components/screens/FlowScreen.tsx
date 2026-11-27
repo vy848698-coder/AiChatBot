@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AnimatePresence, motion, useAnimate } from "motion/react";
 import { computeEstimate, rupees } from "@/lib/estimate";
 import { FAQ, matchFaq } from "@/lib/faq";
+import { APPLY, CONSENT_VERSION, DOC_MAX_MB, type DocId } from "@/lib/applyCopy";
 import { FLOW, type FlowCopy } from "@/lib/flowCopy";
 import { STRINGS, fill, type Lang } from "@/lib/i18n";
 import { categoryOf, EMPTY_LEAD, saveLead, type Lead } from "@/lib/lead";
@@ -14,6 +15,7 @@ import { displayMobile, spokenEmail, spokenMobile, spokenRupees } from "@/lib/sp
 import { useSpeechInput } from "@/lib/useSpeechInput";
 import { cleanMobile, emailTypo, firstName, isArea, isEmail, isExactBill, isFakeMobile, isMobile, isName, isPin, NAME_MAX, nameProblem, tidyName } from "@/lib/validate";
 import { voice } from "@/lib/voice";
+import { AppliedCard, ConsentCard, DetailsCard, DocsCard, type AppDetails, type AppState } from "../flow/Apply";
 import { BookedCard, ExpertSheet, ResultsCard } from "../flow/Cards";
 import { FaqCard, type FaqView } from "../flow/Faq";
 import { Busy, Chip, ChoiceGrid, DateChips, FieldInput, NextLabel, OtpBoxes, PrimaryButton, RangeSlider, RegionSelect, type DayOpt, type Option } from "../flow/Widgets";
@@ -31,6 +33,7 @@ type NodeId =
   | "own" | "rented" | "ptype" | "roofType" | "bill" | "billExact" | "roof" | "goal" | "cuts" | "when" | "pay"
   | "calc" | "results"
   | "mode" | "date" | "slot" | "booked"
+  | "apply" | "appDetails" | "appDocs" | "applied"
   | "faq";
 
 const SECTION: Record<NodeId, number> = {
@@ -39,6 +42,7 @@ const SECTION: Record<NodeId, number> = {
   own: 2, rented: 2, ptype: 2, roofType: 2, bill: 2, billExact: 2, roof: 2, goal: 2, cuts: 2, when: 2, pay: 2,
   calc: 3, results: 3,
   mode: 4, date: 4, slot: 4, booked: 4,
+  apply: 5, appDetails: 5, appDocs: 5, applied: 5,
   faq: 4,
 };
 
@@ -49,6 +53,7 @@ const STEP: Partial<Record<NodeId, [number, number]>> = {
   own: [1, 6], rented: [1, 6], ptype: [2, 6], roofType: [2, 6], bill: [3, 6], billExact: [3, 6], roof: [3, 6],
   goal: [4, 6], cuts: [4, 6], when: [5, 6], pay: [6, 6],
   mode: [1, 3], date: [2, 3], slot: [3, 3],
+  apply: [1, 3], appDetails: [2, 3], appDocs: [3, 3],
 };
 
 const CHOICE_ICONS: Record<string, string> = {
@@ -192,6 +197,7 @@ export function FlowScreen({
 }) {
   const t = STRINGS[lang].chat;
   const f = FLOW[lang];
+  const A = APPLY[lang];
   const loc = `${lang}-IN`;
 
   const [node, setNode] = useState<NodeId>("name");
@@ -216,6 +222,12 @@ export function FlowScreen({
   const [devCode, setDevCode] = useState<string | null>(null);
   const [faqView, setFaqView] = useState<FaqView>({ kind: "home" });
   const [faqSeq, setFaqSeq] = useState(0);
+  // "Apply now": the application as the website's server has it.
+  const [app, setApp] = useState<AppState | null>(null);
+  const [appBusy, setAppBusy] = useState(false);
+  const [appError, setAppError] = useState<string | undefined>();
+  const [uploading, setUploading] = useState<Partial<Record<DocId, boolean>>>({});
+  const [docErrors, setDocErrors] = useState<Partial<Record<DocId, string>>>({});
 
   const nodeRef = useRef<NodeId>("name");
   const leadRef = useRef<Lead>(EMPTY_LEAD);
@@ -340,6 +352,10 @@ export function FlowScreen({
         return { text: `${said} ${FAQ[lang].hub.say}` };
       }
       case "faq": return { text: faqLine(faqViewRef.current, lang) }; // the screen it reopens on
+      case "apply": return { text: fill(A.consent.say, { first }) };
+      case "appDetails": return { text: A.details.say };
+      case "appDocs": return { text: A.docs.say };
+      case "applied": return { text: fill(A.done.say, { first }) };
     }
   }
 
@@ -417,6 +433,7 @@ export function FlowScreen({
       setPicked(undefined);
       setBusy(false);
       setEmailFix(null);
+      setAppError(undefined);
       const L = leadRef.current;
       if (id === "otp" || id === "emailOtp") setOtp("");
       if (id === "region") setRegion({ state: L.state ?? "", district: L.district ?? "" });
@@ -424,7 +441,7 @@ export function FlowScreen({
       if (id === "roof") setRoof(400);
       if (id === "name" || id === "email" || id === "mobile") setDraft(how === "edit" ? (L[id] ?? "") : "");
       if (id === "calc") setMood("thinking");
-      if (id === "booked") {
+      if (id === "booked" || id === "applied") {
         setBurst((b) => b + 1);
         sfx.success();
         setMood("happy");
@@ -724,6 +741,84 @@ export function FlowScreen({
     setTimeout(() => advance({ [field]: id } as Partial<Lead>), 420);
   };
 
+  // ── "Apply now": consent → connection details → documents (api/apply) ──
+  type AppReply = ({ ok: true } & AppState) | { ok: false; error: string };
+  const applyCall = async (action: string, extra: Record<string, unknown> = {}): Promise<AppReply> => {
+    const res = await fetch("/api/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, lead: leadRef.current, lang, journey: journey.current, ...extra }),
+    }).catch(() => null);
+    return ((res && (await res.json().catch(() => null))) ?? { ok: false, error: "network" }) as AppReply;
+  };
+
+  const startApply = () => {
+    sfx.tap();
+    // Already sent: show where it stands instead of asking again.
+    goTo(app?.status && app.status !== "Draft" ? "applied" : "apply");
+  };
+
+  const submitDetails = async (d: AppDetails) => {
+    setAppBusy(true);
+    setAppError(undefined);
+    const res = await applyCall("start", { consent: CONSENT_VERSION, details: d });
+    if (nodeRef.current !== "appDetails") return;
+    setAppBusy(false);
+    if (!res.ok) {
+      sfx.error();
+      setAppError(res.error === "consumer_no" ? A.details.consumerErr : A.docs.errNet);
+      return;
+    }
+    setApp(res);
+    goTo("appDocs");
+  };
+
+  const docError = (err: string) =>
+    err === "too_large" ? A.docs.errSize : err === "file_type" ? A.docs.errType : err === "too_many" ? A.docs.errTooMany : A.docs.errNet;
+
+  const uploadDoc = async (doc: DocId, file: File) => {
+    setDocErrors((e) => ({ ...e, [doc]: undefined }));
+    if (file.size > DOC_MAX_MB * 1024 * 1024) return setDocErrors((e) => ({ ...e, [doc]: A.docs.errSize }));
+    setUploading((u) => ({ ...u, [doc]: true }));
+    const form = new FormData();
+    form.set("lead", JSON.stringify(leadRef.current));
+    form.set("lang", lang);
+    form.set("journey", journey.current);
+    form.set("doc", doc);
+    form.set("file", file);
+    const res = await fetch("/api/apply/upload", { method: "POST", body: form }).catch(() => null);
+    const data = (res && (await res.json().catch(() => null))) as AppReply | null;
+    setUploading((u) => ({ ...u, [doc]: false }));
+    if (data?.ok) {
+      setApp(data);
+      sfx.pop();
+      return;
+    }
+    sfx.error();
+    setDocErrors((e) => ({ ...e, [doc]: docError(data && !data.ok ? data.error : res?.status === 413 ? "too_large" : "network") }));
+  };
+
+  const removeDoc = async (id: number) => {
+    sfx.tap();
+    const res = await applyCall("remove", { id });
+    if (res.ok) setApp(res);
+  };
+
+  const submitApp = async () => {
+    setAppBusy(true);
+    setAppError(undefined);
+    const res = await applyCall("submit");
+    if (nodeRef.current !== "appDocs") return;
+    setAppBusy(false);
+    if (!res.ok) {
+      sfx.error();
+      setAppError(res.error === "missing" ? A.docs.missing : A.docs.errNet);
+      return;
+    }
+    setApp(res);
+    goTo("applied");
+  };
+
   const back = () => {
     voice.stop();
     mic.stop();
@@ -879,7 +974,7 @@ export function FlowScreen({
   const label = step ? `${step[0]} / ${step[1]}` : undefined;
   const section = SECTION[node];
   const progress = step ? (step[0] - 1) / step[1] + (picked ? 1 / step[1] : 0) : node === "results" || node === "calc" ? 0.5 : 1;
-  const tall = ["results", "booked", "faq", "review", "date", "region"].includes(node);
+  const tall = ["results", "booked", "faq", "review", "date", "region", "apply", "appDetails", "appDocs", "applied"].includes(node);
   const resendLeft = Math.max(0, Math.ceil((resendAt - clock) / 1000));
   const iconCls = "h-5 w-5";
 
@@ -1244,10 +1339,44 @@ export function FlowScreen({
             <CalcProgress lang={lang} district={lead.district ?? ""} />
           </AnswerCard>
         );
+      case "apply":
+        return (
+          <AnswerCard label={label}>
+            <ConsentCard lang={lang} busy={false} onAgree={() => goTo("appDetails")} />
+          </AnswerCard>
+        );
+      case "appDetails":
+        return (
+          <AnswerCard label={label}>
+            <DetailsCard lang={lang} lead={lead} busy={appBusy} error={appError} onNext={submitDetails} />
+          </AnswerCard>
+        );
+      case "appDocs":
+        return (
+          <AnswerCard label={label}>
+            <DocsCard
+              lang={lang}
+              state={app}
+              uploading={uploading}
+              errors={docErrors}
+              submitting={appBusy}
+              submitError={appError}
+              onUpload={uploadDoc}
+              onRemove={removeDoc}
+              onSubmit={submitApp}
+            />
+          </AnswerCard>
+        );
+      case "applied":
+        return (
+          <AnswerCard>
+            <AppliedCard lang={lang} lead={lead} />
+          </AnswerCard>
+        );
       case "results":
         return estimate ? (
           <AnswerCard>
-            <ResultsCard lang={lang} est={estimate} lead={lead} onBook={() => advance({ consult: "yes" })} onFaq={openFaq} summary={summary} />
+            <ResultsCard lang={lang} est={estimate} lead={lead} onBook={() => advance({ consult: "yes" })} onFaq={openFaq} onApply={startApply} summary={summary} />
           </AnswerCard>
         ) : null;
       case "date":
@@ -1282,6 +1411,8 @@ export function FlowScreen({
               dateLabel={lead.date ? new Date(`${lead.date}T00:00`).toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }) : ""}
               slotLabel={lead.slot ? f.slot.opts[lead.slot] : ""}
               onFaq={openFaq}
+              onApply={startApply}
+              applied={!!app?.status && app.status !== "Draft"}
               summary={summary}
             />
           </AnswerCard>
@@ -1327,7 +1458,7 @@ export function FlowScreen({
     <div className="relative flex h-full flex-col">
       <TopBar
         lang={lang}
-        sections={f.sections}
+        sections={[...f.sections, A.section]}
         section={section}
         progress={progress}
         title={node === "faq" ? FAQ[lang].ui.title : undefined}

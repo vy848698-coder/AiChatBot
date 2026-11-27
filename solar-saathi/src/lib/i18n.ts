@@ -27,8 +27,8 @@ export const bcpOf = (lang: Lang) => LANGS.find((l) => l.code === lang)!.bcp;
 // First page, shown before a language is chosen.
 export const WELCOME = {
   cta: "Meet Solar Saathi",
-  intro: "Namaste! I'm Saathi, your solar friend from Clans Machina. I'm so happy you're here! Tap the button below, and let's see how much you can save.",
-  greet: "Welcome! I'm really glad you came. In just two minutes, I'll design a solar plan for your home, and show you exactly how much you can save. Which language would you like to talk in?",
+  intro: "Namaste! I am Saathi from Clans Machina. I will help you find out how much you can save with solar on your roof. It takes only 2 minutes. Please tap the button below to begin.",
+  greet: "Welcome! Please choose the language you are most comfortable with.",
 };
 
 type Field = "name" | "mobile" | "email";
@@ -79,15 +79,15 @@ type Dict = {
 
 export const STRINGS: Record<Lang, Dict> = {
   en: {
-    langChosen: "Wonderful! Let's talk in English. I'll guide you at every step.",
+    langChosen: "Thank you! We will talk in English. I will help you at every step.",
     stepLabel: "Step {n} of 4",
     steps: ["About you", "Your home", "Your plan", "Book"],
     voiceMissing: "This device has no English voice, so I'll show the text.",
     aria: { back: "Back", mute: "Mute voice", unmute: "Turn voice on", language: "Change language" },
     assistant: { role: "AI solar assistant", speaking: "Speaking…", listening: "Listening…", thinking: "Typing…", online: "Online" },
     chat: {
-      askName: "Let's get started! May I know your full name?",
-      nameAck: "Thank you! It's lovely to meet you, {first}. Now, please enter your 10-digit mobile number.",
+      askName: "Let us begin. May I know your full name, please?",
+      nameAck: "Thank you, {first}. It is nice to meet you. Now please enter your 10-digit mobile number.",
       mobileAck: "Thank you. I have noted your mobile number as {mobile}. Lastly, please enter your email ID. I will send your solar report there.",
       confirm: "Thank you! Please check your details once. Name: {name}. Mobile: {mobile}. Email: {email}. Is everything correct?",
       confirmAsk: "Thank you! Please check your details once. Is everything correct?",

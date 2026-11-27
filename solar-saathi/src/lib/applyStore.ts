@@ -1,0 +1,42 @@
+// Server only: the "Apply now" application lives on the website's server
+// (saathi_apply.php next to save_saathi_lead.php), because Vercel can't keep
+// files. Every call carries the shared key, like the lead save. The files are
+// stored there outside the web root and are never emailed or sent on WhatsApp.
+
+export type ApplyDoc = { id: number; type: string; name: string; mime: string; size: number; status: string; note: string };
+export type ApplyState = { ok: true; status: string | null; docs: ApplyDoc[]; missing: Record<string, number> };
+export type ApplyResult = ApplyState | { ok: false; error: string; status?: number };
+
+// SAATHI_APPLY_API, or saathi_apply.php in the same folder as SAATHI_LEAD_API.
+export function applyApi(): string | null {
+  if (process.env.SAATHI_APPLY_API) return process.env.SAATHI_APPLY_API;
+  const lead = process.env.SAATHI_LEAD_API;
+  if (!lead) return null;
+  try {
+    return new URL("saathi_apply.php", lead).toString();
+  } catch {
+    return null;
+  }
+}
+
+export async function callApply(action: string, body: Record<string, unknown> | FormData): Promise<ApplyResult> {
+  const url = applyApi();
+  if (!url || !process.env.SAATHI_LEAD_KEY) return { ok: false, error: "not_configured" };
+  const form = body instanceof FormData;
+  try {
+    const res = await fetch(`${url}?action=${action}`, {
+      method: "POST",
+      headers: { "X-Saathi-Key": process.env.SAATHI_LEAD_KEY, ...(form ? {} : { "Content-Type": "application/json" }) },
+      body: form ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(action === "upload" ? 45_000 : 15_000),
+    });
+    const data = (await res.json().catch(() => null)) as (ApplyState & { error?: string }) | null;
+    if (res.ok && data?.ok) return data;
+    const error = data?.error ?? `http_${res.status}`;
+    console.error(`[apply] ${action} failed: HTTP ${res.status} ${error}${(data as { detail?: string } | null)?.detail ? ` (${(data as { detail?: string }).detail})` : ""}`);
+    return { ok: false, error, status: res.status };
+  } catch (err) {
+    console.error(`[apply] ${action} failed:`, err instanceof Error ? err.message : String(err));
+    return { ok: false, error: "unreachable" };
+  }
+}

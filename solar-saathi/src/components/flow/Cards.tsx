@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { APPLY } from "@/lib/applyCopy";
 import { PHONE, whatsAppLink } from "@/lib/contact";
 import { CALC, emi, rupees, rupeesShort, type Estimate } from "@/lib/estimate";
 import { FAQ } from "@/lib/faq";
@@ -43,6 +44,7 @@ export function ResultsCard({
   lead,
   onBook,
   onFaq,
+  onApply,
   summary,
 }: {
   lang: Lang;
@@ -50,6 +52,7 @@ export function ResultsCard({
   lead: Lead;
   onBook: () => void;
   onFaq: () => void;
+  onApply: () => void;
   summary: string; // the WhatsApp message with all their answers
 }) {
   const r = FLOW[lang].result;
@@ -149,6 +152,8 @@ export function ResultsCard({
           <IconCalendar className="h-5 w-5" />
           {r.cta}
         </PrimaryButton>
+        {/* Ready now? Start the PM Surya Ghar application with the documents. */}
+        <ApplyButton lang={lang} onClick={onApply} title={APPLY[lang].cta} sub={APPLY[lang].ctaSub} />
         {/* Not ready to book? Clear doubts in the FAQ first (it has a Book button too). */}
         <button
           onClick={onFaq}
@@ -191,6 +196,8 @@ export function BookedCard({
   dateLabel,
   slotLabel,
   onFaq,
+  onApply,
+  applied,
   summary,
 }: {
   lang: Lang;
@@ -199,6 +206,8 @@ export function BookedCard({
   dateLabel: string;
   slotLabel: string;
   onFaq: () => void;
+  onApply: () => void;
+  applied: boolean; // documents already submitted
   summary: string;
 }) {
   const b = FLOW[lang].booked;
@@ -241,8 +250,27 @@ export function BookedCard({
         ))}
       </ul>
       <p className="mt-3 text-center text-[13px] text-ink-2">☀ {b.thanks}</p>
+      {!applied && <ApplyButton lang={lang} onClick={onApply} title={APPLY[lang].bookedCta} sub={APPLY[lang].bookedSub} />}
       <NextSteps lang={lang} onFaq={onFaq} summary={summary} />
     </div>
+  );
+}
+
+// "Apply now – upload documents": the PM Surya Ghar application (flow/Apply.tsx).
+function ApplyButton({ lang, onClick, title, sub }: { lang: Lang; onClick: () => void; title: string; sub: string }) {
+  return (
+    <button
+      onClick={onClick}
+      lang={lang}
+      className="mt-2.5 flex w-full items-center gap-3 rounded-2xl border border-gold/45 bg-gold/[.09] px-3.5 py-3 text-left transition hover:border-gold/70 hover:bg-gold/[.14]"
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-[20px]">📄</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] leading-tight font-bold text-white">{title}</span>
+        <span className="mt-0.5 block text-[12px] leading-tight text-ink-2">{sub}</span>
+      </span>
+      <IconChevron className="h-5 w-5 shrink-0 text-gold" />
+    </button>
   );
 }
 
