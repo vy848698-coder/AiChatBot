@@ -15,7 +15,9 @@ export type DocId = (typeof DOC_IDS)[number];
 // [minimum, maximum] files per document. PAN and ROR are optional (Nov 2026).
 export const DOC_COUNT: Record<DocId, [number, number]> = { bill: [1, 1], aadhaar: [1, 1], pan: [0, 1], bank: [1, 1], ror: [0, 1], roof: [2, 4] };
 export const REQUIRED_DOCS = DOC_IDS.filter((id) => DOC_COUNT[id][0] > 0);
-export const DOC_MAX_MB = 4;
+export const DOC_MAX_MB = 5;
+// Uploads through the chatbot's own server (the fallback) stay under Vercel's 4.5 MB.
+export const VIA_SERVER_MAX_MB = 4;
 
 // Odisha's four electricity companies (PM Surya Ghar asks for the DISCOM).
 export const ODISHA_DISCOMS = ["TPCODL", "TPSODL", "TPWODL", "TPNODL"] as const;
@@ -126,7 +128,7 @@ export const APPLY: Record<Lang, Copy> = {
     docs: {
       say: "Thank you. Now please upload your documents. You can simply take a photo with your phone camera. PAN card and land papers are optional.",
       progress: "{n} of {total} ready",
-      hint: "Photo, PDF, JPG or PNG · up to 4 MB each",
+      hint: "Photo, PDF, JPG or PNG · up to 5 MB each",
       items: {
         bill: { title: "Latest electricity bill", help: "A clear photo or PDF of your latest bill, showing your consumer number." },
         aadhaar: { title: "Aadhaar card (masked)", help: "Only the last 4 digits should be visible. Download a masked Aadhaar free from the UIDAI website." },
@@ -144,7 +146,7 @@ export const APPLY: Record<Lang, Copy> = {
       remove: "Remove",
       uploading: "Uploading…",
       errType: "Please upload a photo, PDF, JPG or PNG file.",
-      errSize: "This file is too large. Please upload a file up to 4 MB, or take a photo instead.",
+      errSize: "This file is too large. Please upload a file up to 5 MB, or take a photo instead.",
       errNet: "Upload failed. Please check your internet and try again.",
       errTooMany: "You can upload up to 4 rooftop photos.",
       errEmpty: "This file could not be read. If it is saved in OneDrive or Google Drive, please download it first, or take a photo instead.",
@@ -215,7 +217,7 @@ export const APPLY: Record<Lang, Copy> = {
     docs: {
       say: "धन्यवाद। अब कृपया अपने दस्तावेज़ अपलोड करें। आप फ़ोन के कैमरे से फ़ोटो भी ले सकते हैं। पैन कार्ड और ज़मीन के कागज़ देना ज़रूरी नहीं है।",
       progress: "{total} में से {n} तैयार",
-      hint: "फ़ोटो, PDF, JPG या PNG · हर फ़ाइल 4 MB तक",
+      hint: "फ़ोटो, PDF, JPG या PNG · हर फ़ाइल 5 MB तक",
       items: {
         bill: { title: "सबसे नया बिजली बिल", help: "अपने सबसे नए बिल की साफ़ फ़ोटो या PDF, जिसमें कंज़्यूमर नंबर दिखे।" },
         aadhaar: { title: "आधार कार्ड (मास्क्ड)", help: "सिर्फ़ आख़िरी 4 अंक दिखने चाहिए। मास्क्ड आधार UIDAI की वेबसाइट से मुफ़्त डाउनलोड करें।" },
@@ -233,7 +235,7 @@ export const APPLY: Record<Lang, Copy> = {
       remove: "हटाएँ",
       uploading: "अपलोड हो रहा है…",
       errType: "कृपया फ़ोटो, PDF, JPG या PNG फ़ाइल अपलोड करें।",
-      errSize: "यह फ़ाइल बहुत बड़ी है। कृपया 4 MB तक की फ़ाइल अपलोड करें, या फ़ोटो लें।",
+      errSize: "यह फ़ाइल बहुत बड़ी है। कृपया 5 MB तक की फ़ाइल अपलोड करें, या फ़ोटो लें।",
       errNet: "अपलोड नहीं हुआ। कृपया इंटरनेट जाँचकर फिर कोशिश करें।",
       errTooMany: "आप छत की 4 फ़ोटो तक अपलोड कर सकते हैं।",
       errEmpty: "यह फ़ाइल पढ़ी नहीं जा सकी। अगर यह OneDrive या Google Drive में है, तो पहले इसे डाउनलोड करें, या फ़ोटो लें।",
@@ -304,7 +306,7 @@ export const APPLY: Record<Lang, Copy> = {
     docs: {
       say: "ଧନ୍ୟବାଦ। ଏବେ ଦୟାକରି ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ। ଆପଣ ଫୋନ କ୍ୟାମେରାରେ ଫଟୋ ମଧ୍ୟ ନେଇପାରିବେ। PAN କାର୍ଡ ଓ ଜମି କାଗଜ ଦେବା ବାଧ୍ୟତାମୂଳକ ନୁହେଁ।",
       progress: "{total}ରୁ {n}ଟି ପ୍ରସ୍ତୁତ",
-      hint: "ଫଟୋ, PDF, JPG କିମ୍ବା PNG · ପ୍ରତ୍ୟେକ 4 MB ପର୍ଯ୍ୟନ୍ତ",
+      hint: "ଫଟୋ, PDF, JPG କିମ୍ବା PNG · ପ୍ରତ୍ୟେକ 5 MB ପର୍ଯ୍ୟନ୍ତ",
       items: {
         bill: { title: "ସର୍ବଶେଷ ବିଦ୍ୟୁତ ବିଲ", help: "ଆପଣଙ୍କ ସର୍ବଶେଷ ବିଲର ସ୍ପଷ୍ଟ ଫଟୋ କିମ୍ବା PDF, ଯେଉଁଥିରେ କନଜ୍ୟୁମର ନମ୍ବର ଦେଖାଯାଉଥିବ।" },
         aadhaar: { title: "ଆଧାର କାର୍ଡ (ମାସ୍କଡ)", help: "କେବଳ ଶେଷ 4ଟି ଅଙ୍କ ଦେଖାଯିବା ଉଚିତ। UIDAI ୱେବସାଇଟରୁ ମାସ୍କଡ ଆଧାର ମାଗଣାରେ ଡାଉନଲୋଡ କରନ୍ତୁ।" },
@@ -322,7 +324,7 @@ export const APPLY: Record<Lang, Copy> = {
       remove: "ହଟାନ୍ତୁ",
       uploading: "ଅପଲୋଡ ହେଉଛି…",
       errType: "ଦୟାକରି ଫଟୋ, PDF, JPG କିମ୍ବା PNG ଫାଇଲ ଅପଲୋଡ କରନ୍ତୁ।",
-      errSize: "ଏହି ଫାଇଲ ବହୁତ ବଡ଼। ଦୟାକରି 4 MB ପର୍ଯ୍ୟନ୍ତ ଫାଇଲ ଅପଲୋଡ କରନ୍ତୁ, କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ।",
+      errSize: "ଏହି ଫାଇଲ ବହୁତ ବଡ଼। ଦୟାକରି 5 MB ପର୍ଯ୍ୟନ୍ତ ଫାଇଲ ଅପଲୋଡ କରନ୍ତୁ, କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ।",
       errNet: "ଅପଲୋଡ ହେଲା ନାହିଁ। ଦୟାକରି ଇଣ୍ଟରନେଟ ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
       errTooMany: "ଆପଣ ଛାତର 4ଟି ପର୍ଯ୍ୟନ୍ତ ଫଟୋ ଅପଲୋଡ କରିପାରିବେ।",
       errEmpty: "ଏହି ଫାଇଲ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ। ଏହା OneDrive କିମ୍ବା Google Driveରେ ଥିଲେ ପ୍ରଥମେ ଡାଉନଲୋଡ କରନ୍ତୁ, କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ।",

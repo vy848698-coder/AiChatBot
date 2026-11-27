@@ -3,6 +3,8 @@
 // files. Every call carries the shared key, like the lead save. The files are
 // stored there outside the web root and are never emailed or sent on WhatsApp.
 
+import { createHmac } from "node:crypto";
+
 export type ApplyDoc = { id: number; type: string; name: string; mime: string; size: number; status: string; note: string };
 export type ApplyState = {
   ok: true;
@@ -23,6 +25,18 @@ export function applyApi(): string | null {
   } catch {
     return null;
   }
+}
+
+// A short-lived ticket that lets the customer's browser upload one document
+// type straight to saathi_apply.php (Vercel can't pass on bodies above 4.5 MB).
+// Checked there with the same shared key: "expiry.hmac(upload|journey|doc|expiry)".
+export function uploadTicket(journey: string, doc: string): { url: string; token: string } | null {
+  const url = applyApi();
+  const key = process.env.SAATHI_LEAD_KEY;
+  if (!url || !key) return null;
+  const exp = Math.floor(Date.now() / 1000) + 15 * 60;
+  const mac = createHmac("sha256", key).update(`upload|${journey}|${doc}|${exp}`).digest("hex");
+  return { url: `${url}?action=upload`, token: `${exp}.${mac}` };
 }
 
 export async function callApply(action: string, body: Record<string, unknown> | FormData): Promise<ApplyResult> {

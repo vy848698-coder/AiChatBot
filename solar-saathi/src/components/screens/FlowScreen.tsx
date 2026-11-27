@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AnimatePresence, motion, useAnimate } from "motion/react";
 import { computeEstimate, rupees } from "@/lib/estimate";
 import { FAQ, matchFaq } from "@/lib/faq";
-import { APPLY, CONSENT_VERSION, DOC_MAX_MB, type DocId } from "@/lib/applyCopy";
+import { APPLY, CONSENT_VERSION, DOC_MAX_MB, VIA_SERVER_MAX_MB, type DocId } from "@/lib/applyCopy";
 import { FLOW, type FlowCopy } from "@/lib/flowCopy";
 import { STRINGS, fill, type Lang } from "@/lib/i18n";
 import { categoryOf, EMPTY_LEAD, saveLead, type Lead } from "@/lib/lead";
@@ -788,20 +788,44 @@ export function FlowScreen({
     if (file.size > DOC_MAX_MB * 1024 * 1024) return setDocErrors((e) => ({ ...e, [doc]: `${A.docs.errSize} (${mb})` }));
     if (file.size === 0) return setDocErrors((e) => ({ ...e, [doc]: A.docs.errEmpty }));
     setUploading((u) => ({ ...u, [doc]: true }));
-    const form = new FormData();
-    form.set("lead", JSON.stringify(leadRef.current));
-    form.set("lang", lang);
-    form.set("journey", journey.current);
-    form.set("doc", doc);
-    form.set("file", file);
-    // A dropped connection (phone or server side) gets one more try before the customer sees an error.
     let res: Response | null = null;
     let data: AppReply | null = null;
-    for (let i = 0; i < 2; i++) {
-      if (i > 0) await new Promise((r) => setTimeout(r, 1200));
-      res = await fetch("/api/apply/upload", { method: "POST", body: form }).catch(() => null);
-      data = (res && (await res.json().catch(() => null))) as AppReply | null;
-      if (data?.ok || (res && res.status < 500)) break;
+    // 1. Straight to the website's server with a ticket from ours (files up to 5 MB).
+    const ticket = (await fetch("/api/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "ticket", doc, lead: leadRef.current, lang, journey: journey.current }),
+    })
+      .then((r) => r.json())
+      .catch(() => null)) as { ok: boolean; url?: string; token?: string } | null;
+    if (ticket?.ok && ticket.url && ticket.token) {
+      const direct = new FormData();
+      direct.set("journey", journey.current);
+      direct.set("doc", doc);
+      direct.set("token", ticket.token);
+      direct.set("file", file);
+      for (let i = 0; i < 2; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+        res = await fetch(ticket.url, { method: "POST", body: direct }).catch(() => null);
+        data = (res && (await res.json().catch(() => null))) as AppReply | null;
+        if (data) break; // the server answered (ok or its own error)
+      }
+    }
+    // 2. Not reached (blocked, offline, refused or server down): through our own server, up to 4 MB.
+    const unreached = !data || (!data.ok && !!res && (res.status === 401 || res.status >= 500));
+    if (unreached && file.size <= VIA_SERVER_MAX_MB * 1024 * 1024) {
+      const form = new FormData();
+      form.set("lead", JSON.stringify(leadRef.current));
+      form.set("lang", lang);
+      form.set("journey", journey.current);
+      form.set("doc", doc);
+      form.set("file", file);
+      for (let i = 0; i < 2; i++) {
+        if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+        res = await fetch("/api/apply/upload", { method: "POST", body: form }).catch(() => null);
+        data = (res && (await res.json().catch(() => null))) as AppReply | null;
+        if (data?.ok || (res && res.status < 500)) break;
+      }
     }
     setUploading((u) => ({ ...u, [doc]: false }));
     if (data?.ok) {

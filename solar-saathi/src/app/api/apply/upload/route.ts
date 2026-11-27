@@ -3,7 +3,7 @@
 // api/apply. Files are checked here first (type from the file's first bytes,
 // size), then again on the website's server before they are stored.
 
-import { DOC_IDS, DOC_MAX_MB, type DocId } from "@/lib/applyCopy";
+import { DOC_IDS, VIA_SERVER_MAX_MB, type DocId } from "@/lib/applyCopy";
 import { callApply } from "@/lib/applyStore";
 import { isJourney, verifiedLead } from "@/lib/leadCheck";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const r = rateLimit(`upload|${clientIp(request)}`, 60, 3600_000);
   if (!r.ok) return Response.json({ ok: false, error: "limit" }, { status: 429 });
 
-  if (file.size > DOC_MAX_MB * 1024 * 1024) return Response.json({ ok: false, error: "too_large" }, { status: 413 });
+  if (file.size > VIA_SERVER_MAX_MB * 1024 * 1024) return Response.json({ ok: false, error: "too_large" }, { status: 413 });
   const bytes = new Uint8Array(await file.arrayBuffer());
   // 0 bytes: e.g. a cloud-only file (OneDrive/Google Drive) the phone or PC didn't download.
   if (bytes.length === 0) return Response.json({ ok: false, error: "empty" }, { status: 400 });

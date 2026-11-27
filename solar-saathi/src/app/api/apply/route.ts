@@ -8,7 +8,7 @@
 // stored is exactly what the customer was shown.
 
 import { APPLY, CONSENT_VERSION, DOC_IDS, consentText } from "@/lib/applyCopy";
-import { callApply, type ApplyState } from "@/lib/applyStore";
+import { callApply, uploadTicket, type ApplyState } from "@/lib/applyStore";
 import { leadEmailTo } from "@/lib/email/leadEmail";
 import { applyCustomerEmail, applyTeamEmail } from "@/lib/email/applyEmail";
 import { mailMode, sendMail, type SendResult } from "@/lib/email/mailer";
@@ -48,6 +48,13 @@ export async function POST(request: Request) {
         details: { discom: clip(d.discom, 80), consumer_no: consumerNo, name_on_bill: clip(d.nameOnBill, 120) || lead.name },
       });
       return reply(res);
+    }
+    case "ticket": {
+      // Lets the browser upload this document straight to the website's server.
+      const doc = typeof body.doc === "string" && (DOC_IDS as readonly string[]).includes(body.doc) ? body.doc : null;
+      const t = doc && uploadTicket(journey, doc);
+      if (!t) return Response.json({ ok: false, error: doc ? "not_configured" : "invalid" }, { status: doc ? 503 : 400 });
+      return Response.json({ ok: true, ...t });
     }
     case "status":
       return reply(await callApply("status", { journey }));
