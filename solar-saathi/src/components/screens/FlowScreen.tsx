@@ -224,6 +224,10 @@ export function FlowScreen({
   const [faqSeq, setFaqSeq] = useState(0);
   // "Apply now": the application as the website's server has it.
   const [app, setApp] = useState<AppState | null>(null);
+  const appRef = useRef(app);
+  useEffect(() => {
+    appRef.current = app;
+  }, [app]);
   const [appBusy, setAppBusy] = useState(false);
   const [appError, setAppError] = useState<string | undefined>();
   const [uploading, setUploading] = useState<Partial<Record<DocId, boolean>>>({});
@@ -349,7 +353,9 @@ export function FlowScreen({
           slot: L.slot ? f.slot.opts[L.slot] : "",
           district: L.district ?? "",
         });
-        return { text: `${said} ${FAQ[lang].hub.say}` };
+        // Not applied yet: point to "Apply now" instead of the FAQ line.
+        const sent = !!appRef.current?.status && appRef.current.status !== "Draft";
+        return { text: `${said} ${sent ? FAQ[lang].hub.say : A.bookedSay}` };
       }
       case "faq": return { text: faqLine(faqViewRef.current, lang) }; // the screen it reopens on
       case "apply": return { text: fill(A.consent.say, { first }) };

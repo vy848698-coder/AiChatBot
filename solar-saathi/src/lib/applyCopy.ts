@@ -25,6 +25,7 @@ type Copy = {
   ctaSub: string;
   bookedCta: string;
   bookedSub: string;
+  bookedSay: string; // spoken after booking, pointing to the button below
   consent: {
     say: string;
     title: string;
@@ -80,6 +81,7 @@ export const APPLY: Record<Lang, Copy> = {
     ctaSub: "Start your PM Surya Ghar application",
     bookedCta: "Save time: start your application now",
     bookedSub: "6 documents, about 5 minutes",
+    bookedSay: "One more step. To save time, you can upload your documents now. Please tap the green button below to start your application.",
     consent: {
       say: "Very good, {first}! Now let us start your solar application. First, please read how we will keep your documents safe. Then tick the box to give your permission.",
       title: "Customer Consent and Authorisation",
@@ -166,6 +168,7 @@ export const APPLY: Record<Lang, Copy> = {
     ctaSub: "अपना PM सूर्य घर आवेदन शुरू करें",
     bookedCta: "समय बचाएँ: अभी अपना आवेदन शुरू करें",
     bookedSub: "6 दस्तावेज़, लगभग 5 मिनट",
+    bookedSay: "एक और कदम। समय बचाने के लिए आप अभी अपने दस्तावेज़ अपलोड कर सकते हैं। आवेदन शुरू करने के लिए नीचे हरे बटन पर टैप करें।",
     consent: {
       say: "बहुत अच्छा, {first}! चलिए आपका सोलर आवेदन शुरू करते हैं। पहले कृपया पढ़ लें कि हम आपके दस्तावेज़ कैसे सुरक्षित रखेंगे, और अपनी सहमति दें।",
       title: "ग्राहक की सहमति और अनुमति",
@@ -252,6 +255,7 @@ export const APPLY: Record<Lang, Copy> = {
     ctaSub: "ଆପଣଙ୍କ PM ସୂର୍ଯ୍ୟ ଘର ଆବେଦନ ଆରମ୍ଭ କରନ୍ତୁ",
     bookedCta: "ସମୟ ବଞ୍ଚାନ୍ତୁ: ଏବେ ଆବେଦନ ଆରମ୍ଭ କରନ୍ତୁ",
     bookedSub: "6ଟି ଡକ୍ୟୁମେଣ୍ଟ, ପ୍ରାୟ 5 ମିନିଟ",
+    bookedSay: "ଆଉ ଗୋଟିଏ ପଦକ୍ଷେପ। ସମୟ ବଞ୍ଚାଇବା ପାଇଁ ଆପଣ ଏବେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରିପାରିବେ। ଆବେଦନ ଆରମ୍ଭ କରିବାକୁ ତଳେ ଥିବା ସବୁଜ ବଟନରେ ଟାପ କରନ୍ତୁ।",
     consent: {
       say: "ବହୁତ ଭଲ, {first}! ଚାଲନ୍ତୁ ଆପଣଙ୍କ ସୋଲାର ଆବେଦନ ଆରମ୍ଭ କରିବା। ପ୍ରଥମେ ଦୟାକରି ପଢ଼ନ୍ତୁ ଆମେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ କିପରି ସୁରକ୍ଷିତ ରଖିବୁ, ଏବଂ ଆପଣଙ୍କ ସମ୍ମତି ଦିଅନ୍ତୁ।",
       title: "ଗ୍ରାହକଙ୍କ ସମ୍ମତି ଓ ଅନୁମତି",
