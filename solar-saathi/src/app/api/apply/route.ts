@@ -10,7 +10,8 @@
 import { APPLY, CONSENT_VERSION, DOC_IDS, consentText } from "@/lib/applyCopy";
 import { callApply, type ApplyState } from "@/lib/applyStore";
 import { leadEmailTo } from "@/lib/email/leadEmail";
-import { mailMode, sendMail } from "@/lib/email/mailer";
+import { applyCustomerEmail, applyTeamEmail } from "@/lib/email/applyEmail";
+import { mailMode, sendMail, type SendResult } from "@/lib/email/mailer";
 import type { Lang } from "@/lib/i18n";
 import type { Lead } from "@/lib/lead";
 import { isJourney, verifiedLead } from "@/lib/leadCheck";
@@ -67,26 +68,26 @@ function reply(res: Awaited<ReturnType<typeof callApply>>) {
   return Response.json(res, { status });
 }
 
-// WhatsApp + email to the owner: who applied and which documents arrived.
-// The documents themselves stay on the server (dashboard only).
+// On submit: WhatsApp + email to the team, and a confirmation email to the
+// customer (in their language, only to an email they verified). The
+// documents themselves stay on the website's server (dashboard only).
 async function tellOwner(L: Lead, lang: Lang, s: ApplyState) {
   const labels = APPLY.en.docs.items;
   const count = (id: string) => s.docs.filter((d) => d.type === id).length;
   const list = DOC_IDS.map((id) => `${labels[id].title}: ${count(id)}`).join("\n");
-  const head = `Solar application submitted\n${L.name} · +91 ${L.mobile}${L.bookingId ? ` · ${L.bookingId}` : ""}\n${[L.district, L.state].filter(Boolean).join(", ")}`;
-  const text = `${head}\n\nDocuments received:\n${list}\n\nCheck and verify them in the dashboard (Solar Saathi Leads).`;
+  const place = [L.district, L.state].filter(Boolean).join(", ");
+  const head = `Solar application submitted\n${L.name} · +91 ${L.mobile}${L.bookingId ? ` · ${L.bookingId}` : ""}\n${place}`;
+  const conn = s.details ? `\nDISCOM: ${s.details.discom || "—"} · Consumer no.: ${s.details.consumerNo}` : "";
+  const text = `${head}${conn}\n\nDocuments received:\n${list}\n\nCheck and verify them in the dashboard (Solar Saathi Leads).`;
+  const mail = mailMode() !== "off";
+  const log = (who: string) => (r: SendResult) => {
+    if (!r.ok) console.error(`[apply] ${who} email not sent: ${r.reason}`);
+  };
   await Promise.all([
     alertsOn() ? sendOwnerAlert(`📄 ${text}`).catch(() => null) : null,
-    mailMode() !== "off"
-      ? sendMail({
-          to: leadEmailTo(),
-          subject: `Solar application submitted: ${L.name}`,
-          text: `${text}\n\nLanguage: ${lang}`,
-          html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1b2a24">${text
-            .split("\n")
-            .map((l) => l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!))
-            .join("<br>")}<br><br><small style="color:#6b7b74">For the customer's privacy, documents are not attached to emails.</small></div>`,
-        }).catch(() => null)
+    mail ? sendMail({ to: leadEmailTo(), replyTo: L.email || undefined, ...applyTeamEmail(L, lang, s) }).then(log("team")) : null,
+    mail && L.email
+      ? sendMail({ to: L.email, replyTo: leadEmailTo()[0], ...applyCustomerEmail(L, lang, s) }).then(log("customer"))
       : null,
   ]);
 }

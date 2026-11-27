@@ -4,7 +4,13 @@
 // stored there outside the web root and are never emailed or sent on WhatsApp.
 
 export type ApplyDoc = { id: number; type: string; name: string; mime: string; size: number; status: string; note: string };
-export type ApplyState = { ok: true; status: string | null; docs: ApplyDoc[]; missing: Record<string, number> };
+export type ApplyState = {
+  ok: true;
+  status: string | null;
+  details?: { discom: string; consumerNo: string; nameOnBill: string } | null;
+  docs: ApplyDoc[];
+  missing: Record<string, number>;
+};
 export type ApplyResult = ApplyState | { ok: false; error: string; status?: number };
 
 // SAATHI_APPLY_API, or saathi_apply.php in the same folder as SAATHI_LEAD_API.
