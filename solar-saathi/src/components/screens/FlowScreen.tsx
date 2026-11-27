@@ -1470,6 +1470,7 @@ export function FlowScreen({
       <TopBar
         lang={lang}
         sections={[...f.sections, A.section]}
+        goal={f.sections.length}
         section={section}
         progress={progress}
         title={node === "faq" ? FAQ[lang].ui.title : undefined}

@@ -249,33 +249,41 @@ export function BookedCard({
           </motion.li>
         ))}
       </ul>
-      <p className="mt-3 text-center text-[13px] text-ink-2">☀ {b.thanks}</p>
       {!applied && <ApplyButton lang={lang} onClick={onApply} title={APPLY[lang].bookedCta} sub={APPLY[lang].bookedSub} />}
-      <NextSteps lang={lang} onFaq={onFaq} summary={summary} />
+      <p className="mt-3 text-center text-[13px] text-ink-2">☀ {b.thanks}</p>
+      <NextSteps lang={lang} onFaq={onFaq} summary={summary} quiet={!applied} />
     </div>
   );
 }
 
 // "Apply now – upload documents": the PM Surya Ghar application (flow/Apply.tsx).
+// The main call to action: gold, glowing, with a light sweep (globals.css .btn-apply).
 function ApplyButton({ lang, onClick, title, sub }: { lang: Lang; onClick: () => void; title: string; sub: string }) {
   return (
-    <button
+    <motion.button
       onClick={onClick}
       lang={lang}
-      className="mt-2.5 flex w-full items-center gap-3 rounded-2xl border border-gold/45 bg-gold/[.09] px-3.5 py-3 text-left transition hover:border-gold/70 hover:bg-gold/[.14]"
+      initial={{ opacity: 0, y: 10, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ delay: 0.35, type: "spring", stiffness: 260, damping: 20 }}
+      whileTap={{ scale: 0.98 }}
+      className="btn-apply mt-3 flex min-h-[72px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left"
     >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/15 text-[20px]">📄</span>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#1a1204]/12 text-[24px]">📄</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] leading-tight font-bold text-white">{title}</span>
-        <span className="mt-0.5 block text-[12px] leading-tight text-ink-2">{sub}</span>
+        <span className="block text-[17px] leading-tight font-extrabold">{title}</span>
+        <span className="mt-1 block text-[12.5px] leading-tight font-semibold opacity-75">{sub}</span>
       </span>
-      <IconChevron className="h-5 w-5 shrink-0 text-gold" />
-    </button>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1a1204] text-[#ffc15c]">
+        <IconChevron className="h-5 w-5" />
+      </span>
+    </motion.button>
   );
 }
 
 // ── End of the journey: "Have more questions?" → FAQ, call, WhatsApp, callback ──
-function NextSteps({ lang, onFaq, summary }: { lang: Lang; onFaq: () => void; summary: string }) {
+// quiet: "Apply now" is the main action on this card, so the FAQ button steps back.
+function NextSteps({ lang, onFaq, summary, quiet = false }: { lang: Lang; onFaq: () => void; summary: string; quiet?: boolean }) {
   const h = FAQ[lang].hub;
   const [requested, setRequested] = useState(false);
   const small = "flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-[12.5px] font-semibold transition";
@@ -288,9 +296,11 @@ function NextSteps({ lang, onFaq, summary }: { lang: Lang; onFaq: () => void; su
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5, type: "spring", stiffness: 260, damping: 22 }}
         whileTap={{ scale: 0.98 }}
-        className="btn-primary flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left"
+        className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left ${
+          quiet ? "border border-brand/35 bg-brand/[.08] text-white hover:border-brand/60 hover:bg-brand/[.12]" : "btn-primary"
+        }`}
       >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night/15">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${quiet ? "bg-brand/15 text-brand" : "bg-night/15"}`}>
           <IconSpark className="h-6 w-6" />
         </span>
         <span className="min-w-0 flex-1">

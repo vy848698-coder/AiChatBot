@@ -60,6 +60,46 @@ body {
 .btn-primary:active {
   transform: scale(0.98);
 }
+/* "Apply now": the main call to action after the plan and the booking. Gold,
+   glowing, with a light sweep across it every few seconds. */
+.btn-apply {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(100deg, #ffe08a 0%, #ffc15c 50%, #ff9d47 100%);
+  color: #1a1204;
+  box-shadow: 0 10px 30px rgb(255 177 72 / 0.42), inset 0 1px 0 rgb(255 255 255 / 0.6);
+  animation: apply-glow 2.4s ease-in-out infinite;
+}
+.btn-apply::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: apply-sweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.btn-apply:active {
+  transform: scale(0.98);
+}
+@keyframes apply-glow {
+  0%, 100% { box-shadow: 0 10px 30px rgb(255 177 72 / 0.38), 0 0 0 0 rgb(255 193 92 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.6); }
+  50% { box-shadow: 0 10px 36px rgb(255 177 72 / 0.55), 0 0 0 6px rgb(255 193 92 / 0), inset 0 1px 0 rgb(255 255 255 / 0.6); }
+}
+@keyframes apply-sweep {
+  0%, 55% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+/* The "Apply" section in the progress bar, waiting to be reached. */
+.seg-goal {
+  background: rgb(255 193 92 / 0.5);
+  box-shadow: 0 0 10px rgb(255 177 72 / 0.55);
+  animation: seg-goal 1.8s ease-in-out infinite;
+}
+@keyframes seg-goal {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
 
 /* ── background ───────────────────────────────────────────── */
 .bg-root {
@@ -276,7 +316,8 @@ body {
   .house-window circle, .house-window rect, .house-window polygon { fill: #ffd27a; }
   .aurora, .star, .ws-night, .ws-star, .ws-sun, .ws-sun-core, .ws-rays, .ws-cloud, .ws-rotor,
   .house-warm, .house-glare, .house-energy path, .house-window circle, .house-window rect,
-  .house-window polygon, .house-lamp, .m-shine, .m-glint, .pulse-ring {
+  .house-window polygon, .house-lamp, .m-shine, .m-glint, .pulse-ring,
+  .btn-apply, .btn-apply::after, .seg-goal {
     animation: none !important;
   }
 }
