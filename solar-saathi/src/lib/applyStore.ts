@@ -11,7 +11,7 @@ export type ApplyState = {
   docs: ApplyDoc[];
   missing: Record<string, number>;
 };
-export type ApplyResult = ApplyState | { ok: false; error: string; status?: number };
+export type ApplyResult = ApplyState | { ok: false; error: string; status?: number; detail?: string };
 
 // SAATHI_APPLY_API, or saathi_apply.php in the same folder as SAATHI_LEAD_API.
 export function applyApi(): string | null {
@@ -29,20 +29,32 @@ export async function callApply(action: string, body: Record<string, unknown> | 
   const url = applyApi();
   if (!url || !process.env.SAATHI_LEAD_KEY) return { ok: false, error: "not_configured" };
   const form = body instanceof FormData;
-  try {
-    const res = await fetch(`${url}?action=${action}`, {
-      method: "POST",
-      headers: { "X-Saathi-Key": process.env.SAATHI_LEAD_KEY, ...(form ? {} : { "Content-Type": "application/json" }) },
-      body: form ? body : JSON.stringify(body),
-      signal: AbortSignal.timeout(action === "upload" ? 45_000 : 15_000),
-    });
-    const data = (await res.json().catch(() => null)) as (ApplyState & { error?: string }) | null;
-    if (res.ok && data?.ok) return data;
-    const error = data?.error ?? `http_${res.status}`;
-    console.error(`[apply] ${action} failed: HTTP ${res.status} ${error}${(data as { detail?: string } | null)?.detail ? ` (${(data as { detail?: string }).detail})` : ""}`);
-    return { ok: false, error, status: res.status };
-  } catch (err) {
-    console.error(`[apply] ${action} failed:`, err instanceof Error ? err.message : String(err));
-    return { ok: false, error: "unreachable" };
+  // The shared host sometimes drops a connection or answers "busy" (5xx);
+  // try again before giving up. Two upload tries fit in the 60 s function limit.
+  const tries = action === "upload" ? [25_000, 25_000] : [10_000, 10_000, 10_000];
+  let last: ApplyResult = { ok: false, error: "unreachable" };
+  for (const [i, timeout] of tries.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 800));
+    try {
+      const res = await fetch(`${url}?action=${action}`, {
+        method: "POST",
+        headers: { "X-Saathi-Key": process.env.SAATHI_LEAD_KEY, ...(form ? {} : { "Content-Type": "application/json" }) },
+        body: form ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout),
+      });
+      const data = (await res.json().catch(() => null)) as (ApplyState & { error?: string; detail?: string }) | null;
+      if (res.ok && data?.ok) return data;
+      const error = data?.error ?? `http_${res.status}`;
+      console.error(`[apply] ${action} try ${i + 1} failed: HTTP ${res.status} ${error}${data?.detail ? ` (${data.detail})` : ""}`);
+      last = { ok: false, error, status: res.status };
+      if (data?.error || res.status < 500) return last; // the server's own answer: no point retrying
+    } catch (err) {
+      // e.g. TimeoutError, ECONNRESET, UND_ERR_CONNECT_TIMEOUT
+      const e = err as { name?: string; message?: string; cause?: { code?: string; message?: string } };
+      const why = e.cause?.code || e.name || "error";
+      console.error(`[apply] ${action} try ${i + 1} failed: ${why} ${e.cause?.message ?? e.message ?? ""}`);
+      last = { ok: false, error: "unreachable", detail: why };
+    }
   }
+  return last;
 }

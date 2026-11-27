@@ -748,7 +748,7 @@ export function FlowScreen({
   };
 
   // ── "Apply now": consent → connection details → documents (api/apply) ──
-  type AppReply = ({ ok: true } & AppState) | { ok: false; error: string };
+  type AppReply = ({ ok: true } & AppState) | { ok: false; error: string; detail?: string };
   const applyCall = async (action: string, extra: Record<string, unknown> = {}): Promise<AppReply> => {
     const res = await fetch("/api/apply", {
       method: "POST",
@@ -794,8 +794,15 @@ export function FlowScreen({
     form.set("journey", journey.current);
     form.set("doc", doc);
     form.set("file", file);
-    const res = await fetch("/api/apply/upload", { method: "POST", body: form }).catch(() => null);
-    const data = (res && (await res.json().catch(() => null))) as AppReply | null;
+    // A dropped connection (phone or server side) gets one more try before the customer sees an error.
+    let res: Response | null = null;
+    let data: AppReply | null = null;
+    for (let i = 0; i < 2; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 1200));
+      res = await fetch("/api/apply/upload", { method: "POST", body: form }).catch(() => null);
+      data = (res && (await res.json().catch(() => null))) as AppReply | null;
+      if (data?.ok || (res && res.status < 500)) break;
+    }
     setUploading((u) => ({ ...u, [doc]: false }));
     if (data?.ok) {
       setApp(data);
@@ -806,7 +813,8 @@ export function FlowScreen({
     const err = data && !data.ok ? data.error : res?.status === 413 ? "too_large" : "network";
     // The size and the server's reason, so a failed upload can be reported exactly.
     console.warn(`[apply] upload ${doc} failed: HTTP ${res?.status ?? "-"} ${err}`, { name: file.name, type: file.type, size: file.size, reply: data });
-    setDocErrors((e) => ({ ...e, [doc]: `${docError(err)} (${file.type || "?"}, ${mb}, ${res?.status ?? "offline"} ${err})` }));
+    const detail = data && !data.ok && data.detail ? ` ${data.detail}` : "";
+    setDocErrors((e) => ({ ...e, [doc]: `${docError(err)} (${file.type || "?"}, ${mb}, ${res?.status ?? "offline"} ${err}${detail})` }));
   };
 
   const removeDoc = async (id: number) => {
