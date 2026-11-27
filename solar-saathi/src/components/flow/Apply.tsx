@@ -5,7 +5,7 @@
 
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { APPLY, DOC_COUNT, DOC_IDS, DOC_MAX_MB, MASKED_AADHAAR_URL, ODISHA_DISCOMS, type DocId } from "@/lib/applyCopy";
+import { APPLY, DOC_COUNT, DOC_IDS, DOC_MAX_MB, MASKED_AADHAAR_URL, ODISHA_DISCOMS, REQUIRED_DOCS, type DocId } from "@/lib/applyCopy";
 import { fill, type Lang } from "@/lib/i18n";
 import type { Lead } from "@/lib/lead";
 import { HOME_STATE } from "@/lib/regions";
@@ -52,10 +52,9 @@ export function ConsentCard({ lang, busy, error, onAgree }: { lang: Lang; busy: 
       {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
       <div className="mt-3">
         <PrimaryButton disabled={!checked || busy} onClick={onAgree}>
-          <Busy show={busy}>
-            <NextLabel label={c.agree} />
-          </Busy>
+          <NextLabel label={c.agree} />
         </PrimaryButton>
+        <Busy show={busy}>{null}</Busy>
       </div>
     </div>
   );
@@ -128,10 +127,9 @@ export function DetailsCard({
           if (ready) onNext({ discom: discomValue, consumerNo: cleanNo, nameOnBill: nameOnBill.trim() });
         }}
       >
-        <Busy show={busy}>
-          <NextLabel label={d.next} />
-        </Busy>
+        <NextLabel label={d.next} />
       </PrimaryButton>
+      <Busy show={busy}>{null}</Busy>
     </div>
   );
 }
@@ -180,17 +178,18 @@ export function DocsCard({
   const c = APPLY[lang].docs;
   const docs = state?.docs ?? [];
   const filesOf = (id: DocId) => docs.filter((d) => d.type === id && d.status !== "Re-upload");
-  const done = DOC_IDS.filter((id) => filesOf(id).length >= DOC_COUNT[id][0]).length;
-  const all = done === DOC_IDS.length;
+  // Progress counts the required documents; optional ones (PAN, ROR) don't block.
+  const done = REQUIRED_DOCS.filter((id) => filesOf(id).length >= DOC_COUNT[id][0]).length;
+  const all = done === REQUIRED_DOCS.length;
 
   return (
     <div lang={lang}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[14px] font-semibold text-white/90">{fill(c.progress, { n: done, total: DOC_IDS.length })}</p>
+        <p className="text-[14px] font-semibold text-white/90">{fill(c.progress, { n: done, total: REQUIRED_DOCS.length })}</p>
         <p className="text-[11.5px] text-ink-3">{c.hint}</p>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <motion.div className="h-full rounded-full bg-brand" animate={{ width: `${(done / DOC_IDS.length) * 100}%` }} />
+        <motion.div className="h-full rounded-full bg-brand" animate={{ width: `${(done / REQUIRED_DOCS.length) * 100}%` }} />
       </div>
       <ul className="mt-3 space-y-2.5">
         {DOC_IDS.map((id, i) => (
@@ -214,10 +213,9 @@ export function DocsCard({
       {submitError && <p className="mt-2 text-[13px] text-danger">{submitError}</p>}
       <div className="mt-3">
         <PrimaryButton disabled={!all || submitting} onClick={onSubmit}>
-          <Busy show={submitting}>
-            <NextLabel label={c.submit} />
-          </Busy>
+          <NextLabel label={c.submit} />
         </PrimaryButton>
+        <Busy show={submitting}>{null}</Busy>
         {!all && <p className="mt-1.5 text-center text-[12px] text-ink-3">{c.missing}</p>}
       </div>
     </div>
@@ -249,7 +247,7 @@ function DocRow({
   const item = c.items[id];
   const [min, max] = DOC_COUNT[id];
   const input = useRef<HTMLInputElement>(null);
-  const ok = files.length >= min;
+  const ok = files.length >= Math.max(1, min);
   const canAdd = files.length < max;
   const label = files.length === 0 ? c.add : max > 1 ? c.addMore : c.replace;
 
@@ -260,7 +258,10 @@ function DocRow({
           {ok ? <IconCheck className="h-4.5 w-4.5" /> : n}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] leading-tight font-bold text-white">{item.title}</p>
+          <p className="text-[15px] leading-tight font-bold text-white">
+            {item.title}
+            {min === 0 && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 align-middle text-[11px] font-semibold text-ink-2">{c.optional}</span>}
+          </p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-ink-2">{item.help}</p>
           {id === "aadhaar" && (
             <a href={MASKED_AADHAAR_URL} target="_blank" rel="noopener" className="mt-1 inline-block text-[12.5px] text-brand underline underline-offset-2">

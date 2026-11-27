@@ -7,13 +7,14 @@
 
 import type { Lang } from "./i18n";
 
-export const CONSENT_VERSION = "2026-11-v2";
+export const CONSENT_VERSION = "2026-11-v3";
 export const COMPANY = "Clans Machina Energy Pvt. Ltd.";
 
 export const DOC_IDS = ["bill", "aadhaar", "pan", "bank", "ror", "roof"] as const;
 export type DocId = (typeof DOC_IDS)[number];
-// [minimum, maximum] files per document (all required, Nov 2026).
-export const DOC_COUNT: Record<DocId, [number, number]> = { bill: [1, 1], aadhaar: [1, 1], pan: [1, 1], bank: [1, 1], ror: [1, 1], roof: [2, 4] };
+// [minimum, maximum] files per document. PAN and ROR are optional (Nov 2026).
+export const DOC_COUNT: Record<DocId, [number, number]> = { bill: [1, 1], aadhaar: [1, 1], pan: [0, 1], bank: [1, 1], ror: [0, 1], roof: [2, 4] };
+export const REQUIRED_DOCS = DOC_IDS.filter((id) => DOC_COUNT[id][0] > 0);
 export const DOC_MAX_MB = 4;
 
 // Odisha's four electricity companies (PM Surya Ghar asks for the DISCOM).
@@ -52,6 +53,7 @@ type Copy = {
     hint: string;
     items: Record<DocId, { title: string; help: string }>;
     maskedLink: string;
+    optional: string;
     noOtp: string;
     add: string;
     addMore: string;
@@ -62,6 +64,7 @@ type Copy = {
     errSize: string;
     errNet: string;
     errTooMany: string;
+    errEmpty: string;
     submit: string;
     missing: string;
   };
@@ -80,13 +83,13 @@ export const APPLY: Record<Lang, Copy> = {
     cta: "Apply now – upload documents",
     ctaSub: "Start your PM Surya Ghar application",
     bookedCta: "Save time: start your application now",
-    bookedSub: "6 documents, about 5 minutes",
+    bookedSub: "4 documents, about 5 minutes",
     bookedSay: "One more step. To save time, you can upload your documents now. Please tap the green button below to start your application.",
     consent: {
       say: "Very good, {first}! Now let us start your solar application. First, please read how we will keep your documents safe. Then tick the box to give your permission.",
       title: "Customer Consent and Authorisation",
       points: [
-        ["What we collect", "Your name, mobile, email, address, electricity connection details and the 6 documents on the next page."],
+        ["What we collect", "Your name, mobile, email, address, electricity connection details and the documents on the next page."],
         ["Why", "To check your eligibility, apply for the PM Surya Ghar subsidy and net metering, arrange your solar loan, do the site survey and install your system."],
         ["Who we share it with", "Only where needed: the PM Surya Ghar portal (Government of India), your DISCOM, the bank or lender for your loan, and our service providers for hosting and email."],
         ["How long we keep it", "If you do not go ahead, your documents are deleted 6 months after our last contact. Your Aadhaar copy is deleted once your application is filed."],
@@ -121,18 +124,19 @@ export const APPLY: Record<Lang, Copy> = {
       next: "Next: upload documents",
     },
     docs: {
-      say: "Thank you. Now please upload these 6 documents. You can simply take a photo with your phone camera.",
+      say: "Thank you. Now please upload your documents. You can simply take a photo with your phone camera. PAN card and land papers are optional.",
       progress: "{n} of {total} ready",
       hint: "Photo, PDF, JPG or PNG · up to 4 MB each",
       items: {
         bill: { title: "Latest electricity bill", help: "A clear photo or PDF of your latest bill, showing your consumer number." },
         aadhaar: { title: "Aadhaar card (masked)", help: "Only the last 4 digits should be visible. Download a masked Aadhaar free from the UIDAI website." },
-        pan: { title: "PAN card", help: "Needed by the bank for your solar loan." },
+        pan: { title: "PAN card", help: "Needed only if you want a solar loan through us." },
         bank: { title: "Bank passbook or cancelled cheque", help: "First page of the passbook or a cancelled cheque, showing your name and account details. The subsidy is paid into this account." },
-        ror: { title: "ROR / land ownership document", help: "Record of Rights (ROR) or another document showing that you own the property." },
+        ror: { title: "ROR / land ownership document", help: "Record of Rights (ROR) or another document showing that you own the property. Helps us apply faster." },
         roof: { title: "Rooftop photos (2 to 4)", help: "Clear photos of your roof, showing the open space and any water tank or obstruction." },
       },
       maskedLink: "How to get masked Aadhaar",
+      optional: "Optional",
       noOtp: "Never share passwords, PINs or OTPs.",
       add: "Upload",
       addMore: "Add photo",
@@ -143,8 +147,9 @@ export const APPLY: Record<Lang, Copy> = {
       errSize: "This file is too large. Please upload a file up to 4 MB, or take a photo instead.",
       errNet: "Upload failed. Please check your internet and try again.",
       errTooMany: "You can upload up to 4 rooftop photos.",
+      errEmpty: "This file could not be read. If it is saved in OneDrive or Google Drive, please download it first, or take a photo instead.",
       submit: "Submit my application",
-      missing: "Please upload all documents to submit.",
+      missing: "Please upload the required documents to submit.",
     },
     done: {
       say: "Thank you, {first}! We have got your documents. Our team will check them and call you within 1 working day.",
@@ -167,13 +172,13 @@ export const APPLY: Record<Lang, Copy> = {
     cta: "अभी आवेदन करें – दस्तावेज़ अपलोड करें",
     ctaSub: "अपना PM सूर्य घर आवेदन शुरू करें",
     bookedCta: "समय बचाएँ: अभी अपना आवेदन शुरू करें",
-    bookedSub: "6 दस्तावेज़, लगभग 5 मिनट",
+    bookedSub: "4 दस्तावेज़, लगभग 5 मिनट",
     bookedSay: "एक और कदम। समय बचाने के लिए आप अभी अपने दस्तावेज़ अपलोड कर सकते हैं। आवेदन शुरू करने के लिए नीचे हरे बटन पर टैप करें।",
     consent: {
       say: "बहुत अच्छा, {first}! चलिए आपका सोलर आवेदन शुरू करते हैं। पहले कृपया पढ़ लें कि हम आपके दस्तावेज़ कैसे सुरक्षित रखेंगे, और अपनी सहमति दें।",
       title: "ग्राहक की सहमति और अनुमति",
       points: [
-        ["हम क्या लेंगे", "आपका नाम, मोबाइल, ईमेल, पता, बिजली कनेक्शन की जानकारी और अगले पेज पर दिए 6 दस्तावेज़।"],
+        ["हम क्या लेंगे", "आपका नाम, मोबाइल, ईमेल, पता, बिजली कनेक्शन की जानकारी और अगले पेज पर दिए दस्तावेज़।"],
         ["क्यों", "आपकी पात्रता जाँचने, PM सूर्य घर सब्सिडी और नेट मीटरिंग के आवेदन, आपके सोलर लोन, साइट सर्वे और इंस्टॉलेशन के लिए।"],
         ["किसके साथ साझा होगा", "सिर्फ़ ज़रूरत होने पर: PM सूर्य घर पोर्टल (भारत सरकार), आपकी बिजली कंपनी (DISCOM), आपके लोन के लिए बैंक, और होस्टिंग व ईमेल के लिए हमारे सेवा प्रदाता।"],
         ["कब तक रखेंगे", "अगर आप आगे नहीं बढ़ते, तो हमारे आख़िरी संपर्क के 6 महीने बाद आपके दस्तावेज़ मिटा दिए जाएँगे। आवेदन जमा होते ही आपकी आधार कॉपी मिटा दी जाएगी।"],
@@ -208,18 +213,19 @@ export const APPLY: Record<Lang, Copy> = {
       next: "आगे: दस्तावेज़ अपलोड करें",
     },
     docs: {
-      say: "धन्यवाद। अब कृपया ये 6 दस्तावेज़ अपलोड करें। आप फ़ोन के कैमरे से फ़ोटो भी ले सकते हैं।",
+      say: "धन्यवाद। अब कृपया अपने दस्तावेज़ अपलोड करें। आप फ़ोन के कैमरे से फ़ोटो भी ले सकते हैं। पैन कार्ड और ज़मीन के कागज़ देना ज़रूरी नहीं है।",
       progress: "{total} में से {n} तैयार",
       hint: "फ़ोटो, PDF, JPG या PNG · हर फ़ाइल 4 MB तक",
       items: {
         bill: { title: "सबसे नया बिजली बिल", help: "अपने सबसे नए बिल की साफ़ फ़ोटो या PDF, जिसमें कंज़्यूमर नंबर दिखे।" },
         aadhaar: { title: "आधार कार्ड (मास्क्ड)", help: "सिर्फ़ आख़िरी 4 अंक दिखने चाहिए। मास्क्ड आधार UIDAI की वेबसाइट से मुफ़्त डाउनलोड करें।" },
-        pan: { title: "पैन कार्ड", help: "आपके सोलर लोन के लिए बैंक को चाहिए।" },
+        pan: { title: "पैन कार्ड", help: "सिर्फ़ तब चाहिए जब आप हमारे ज़रिए सोलर लोन लेना चाहें।" },
         bank: { title: "बैंक पासबुक या कैंसिल चेक", help: "पासबुक का पहला पेज या कैंसिल चेक, जिसमें आपका नाम और खाते की जानकारी हो। सब्सिडी इसी खाते में आएगी।" },
-        ror: { title: "ROR / ज़मीन के मालिकाना हक़ का दस्तावेज़", help: "रिकॉर्ड ऑफ़ राइट्स (ROR) या कोई और दस्तावेज़ जिससे पता चले कि संपत्ति आपकी है।" },
+        ror: { title: "ROR / ज़मीन के मालिकाना हक़ का दस्तावेज़", help: "रिकॉर्ड ऑफ़ राइट्स (ROR) या कोई और दस्तावेज़ जिससे पता चले कि संपत्ति आपकी है। इससे आवेदन जल्दी होता है।" },
         roof: { title: "छत की फ़ोटो (2 से 4)", help: "छत की साफ़ फ़ोटो, जिसमें खाली जगह और पानी की टंकी या कोई रुकावट दिखे।" },
       },
       maskedLink: "मास्क्ड आधार कैसे पाएँ",
+      optional: "ज़रूरी नहीं",
       noOtp: "कभी भी पासवर्ड, PIN या OTP साझा न करें।",
       add: "अपलोड करें",
       addMore: "फ़ोटो जोड़ें",
@@ -230,8 +236,9 @@ export const APPLY: Record<Lang, Copy> = {
       errSize: "यह फ़ाइल बहुत बड़ी है। कृपया 4 MB तक की फ़ाइल अपलोड करें, या फ़ोटो लें।",
       errNet: "अपलोड नहीं हुआ। कृपया इंटरनेट जाँचकर फिर कोशिश करें।",
       errTooMany: "आप छत की 4 फ़ोटो तक अपलोड कर सकते हैं।",
+      errEmpty: "यह फ़ाइल पढ़ी नहीं जा सकी। अगर यह OneDrive या Google Drive में है, तो पहले इसे डाउनलोड करें, या फ़ोटो लें।",
       submit: "मेरा आवेदन जमा करें",
-      missing: "जमा करने के लिए कृपया सभी दस्तावेज़ अपलोड करें।",
+      missing: "जमा करने के लिए कृपया ज़रूरी दस्तावेज़ अपलोड करें।",
     },
     done: {
       say: "धन्यवाद, {first}! हमें आपके दस्तावेज़ मिल गए हैं। हमारी टीम इन्हें जाँचकर 1 कामकाजी दिन के अंदर आपको कॉल करेगी।",
@@ -254,13 +261,13 @@ export const APPLY: Record<Lang, Copy> = {
     cta: "ଏବେ ଆବେଦନ କରନ୍ତୁ – ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ",
     ctaSub: "ଆପଣଙ୍କ PM ସୂର୍ଯ୍ୟ ଘର ଆବେଦନ ଆରମ୍ଭ କରନ୍ତୁ",
     bookedCta: "ସମୟ ବଞ୍ଚାନ୍ତୁ: ଏବେ ଆବେଦନ ଆରମ୍ଭ କରନ୍ତୁ",
-    bookedSub: "6ଟି ଡକ୍ୟୁମେଣ୍ଟ, ପ୍ରାୟ 5 ମିନିଟ",
+    bookedSub: "4ଟି ଡକ୍ୟୁମେଣ୍ଟ, ପ୍ରାୟ 5 ମିନିଟ",
     bookedSay: "ଆଉ ଗୋଟିଏ ପଦକ୍ଷେପ। ସମୟ ବଞ୍ଚାଇବା ପାଇଁ ଆପଣ ଏବେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରିପାରିବେ। ଆବେଦନ ଆରମ୍ଭ କରିବାକୁ ତଳେ ଥିବା ସବୁଜ ବଟନରେ ଟାପ କରନ୍ତୁ।",
     consent: {
       say: "ବହୁତ ଭଲ, {first}! ଚାଲନ୍ତୁ ଆପଣଙ୍କ ସୋଲାର ଆବେଦନ ଆରମ୍ଭ କରିବା। ପ୍ରଥମେ ଦୟାକରି ପଢ଼ନ୍ତୁ ଆମେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ କିପରି ସୁରକ୍ଷିତ ରଖିବୁ, ଏବଂ ଆପଣଙ୍କ ସମ୍ମତି ଦିଅନ୍ତୁ।",
       title: "ଗ୍ରାହକଙ୍କ ସମ୍ମତି ଓ ଅନୁମତି",
       points: [
-        ["ଆମେ କ'ଣ ନେବୁ", "ଆପଣଙ୍କ ନାମ, ମୋବାଇଲ, ଇମେଲ, ଠିକଣା, ବିଦ୍ୟୁତ ସଂଯୋଗ ବିବରଣୀ ଏବଂ ପରବର୍ତ୍ତୀ ପୃଷ୍ଠାର 6ଟି ଡକ୍ୟୁମେଣ୍ଟ।"],
+        ["ଆମେ କ'ଣ ନେବୁ", "ଆପଣଙ୍କ ନାମ, ମୋବାଇଲ, ଇମେଲ, ଠିକଣା, ବିଦ୍ୟୁତ ସଂଯୋଗ ବିବରଣୀ ଏବଂ ପରବର୍ତ୍ତୀ ପୃଷ୍ଠାର ଡକ୍ୟୁମେଣ୍ଟ।"],
         ["କାହିଁକି", "ଆପଣଙ୍କ ଯୋଗ୍ୟତା ଯାଞ୍ଚ, PM ସୂର୍ଯ୍ୟ ଘର ସବସିଡି ଓ ନେଟ ମିଟରିଂ ଆବେଦନ, ଆପଣଙ୍କ ସୋଲାର ଲୋନ, ସାଇଟ ସର୍ଭେ ଏବଂ ଇନଷ୍ଟଲେସନ ପାଇଁ।"],
         ["କାହା ସହିତ ଅଂଶୀଦାର କରିବୁ", "କେବଳ ଦରକାର ହେଲେ: PM ସୂର୍ଯ୍ୟ ଘର ପୋର୍ଟାଲ (ଭାରତ ସରକାର), ଆପଣଙ୍କ ବିଦ୍ୟୁତ କମ୍ପାନୀ (DISCOM), ଆପଣଙ୍କ ଲୋନ ପାଇଁ ବ୍ୟାଙ୍କ, ଏବଂ ହୋଷ୍ଟିଂ ଓ ଇମେଲ ପାଇଁ ଆମର ସେବା ପ୍ରଦାନକାରୀ।"],
         ["କେତେ ଦିନ ରଖିବୁ", "ଯଦି ଆପଣ ଆଗକୁ ନ ବଢ଼ନ୍ତି, ଆମର ଶେଷ ଯୋଗାଯୋଗର 6 ମାସ ପରେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ଡିଲିଟ କରାଯିବ। ଆବେଦନ ଦାଖଲ ହେବା ପରେ ଆପଣଙ୍କ ଆଧାର କପି ଡିଲିଟ କରାଯିବ।"],
@@ -295,18 +302,19 @@ export const APPLY: Record<Lang, Copy> = {
       next: "ପରବର୍ତ୍ତୀ: ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ",
     },
     docs: {
-      say: "ଧନ୍ୟବାଦ। ଏବେ ଦୟାକରି ଏହି 6ଟି ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ। ଆପଣ ଫୋନ କ୍ୟାମେରାରେ ଫଟୋ ମଧ୍ୟ ନେଇପାରିବେ।",
+      say: "ଧନ୍ୟବାଦ। ଏବେ ଦୟାକରି ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ। ଆପଣ ଫୋନ କ୍ୟାମେରାରେ ଫଟୋ ମଧ୍ୟ ନେଇପାରିବେ। PAN କାର୍ଡ ଓ ଜମି କାଗଜ ଦେବା ବାଧ୍ୟତାମୂଳକ ନୁହେଁ।",
       progress: "{total}ରୁ {n}ଟି ପ୍ରସ୍ତୁତ",
       hint: "ଫଟୋ, PDF, JPG କିମ୍ବା PNG · ପ୍ରତ୍ୟେକ 4 MB ପର୍ଯ୍ୟନ୍ତ",
       items: {
         bill: { title: "ସର୍ବଶେଷ ବିଦ୍ୟୁତ ବିଲ", help: "ଆପଣଙ୍କ ସର୍ବଶେଷ ବିଲର ସ୍ପଷ୍ଟ ଫଟୋ କିମ୍ବା PDF, ଯେଉଁଥିରେ କନଜ୍ୟୁମର ନମ୍ବର ଦେଖାଯାଉଥିବ।" },
         aadhaar: { title: "ଆଧାର କାର୍ଡ (ମାସ୍କଡ)", help: "କେବଳ ଶେଷ 4ଟି ଅଙ୍କ ଦେଖାଯିବା ଉଚିତ। UIDAI ୱେବସାଇଟରୁ ମାସ୍କଡ ଆଧାର ମାଗଣାରେ ଡାଉନଲୋଡ କରନ୍ତୁ।" },
-        pan: { title: "PAN କାର୍ଡ", help: "ଆପଣଙ୍କ ସୋଲାର ଲୋନ ପାଇଁ ବ୍ୟାଙ୍କକୁ ଦରକାର।" },
+        pan: { title: "PAN କାର୍ଡ", help: "ଆମ ମାଧ୍ୟମରେ ସୋଲାର ଲୋନ ନେଲେ ହିଁ ଦରକାର।" },
         bank: { title: "ବ୍ୟାଙ୍କ ପାସବୁକ କିମ୍ବା କ୍ୟାନସେଲ ଚେକ", help: "ପାସବୁକର ପ୍ରଥମ ପୃଷ୍ଠା କିମ୍ବା କ୍ୟାନସେଲ ଚେକ, ଯେଉଁଥିରେ ଆପଣଙ୍କ ନାମ ଓ ଖାତା ବିବରଣୀ ଥିବ। ସବସିଡି ଏହି ଖାତାରେ ଜମା ହେବ।" },
-        ror: { title: "ROR / ଜମି ମାଲିକାନା ଡକ୍ୟୁମେଣ୍ଟ", help: "ରେକର୍ଡ ଅଫ ରାଇଟ୍ସ (ROR) କିମ୍ବା ସମ୍ପତ୍ତି ଆପଣଙ୍କର ବୋଲି ଦର୍ଶାଉଥିବା ଅନ୍ୟ ଡକ୍ୟୁମେଣ୍ଟ।" },
+        ror: { title: "ROR / ଜମି ମାଲିକାନା ଡକ୍ୟୁମେଣ୍ଟ", help: "ରେକର୍ଡ ଅଫ ରାଇଟ୍ସ (ROR) କିମ୍ବା ସମ୍ପତ୍ତି ଆପଣଙ୍କର ବୋଲି ଦର୍ଶାଉଥିବା ଅନ୍ୟ ଡକ୍ୟୁମେଣ୍ଟ। ଏହା ଆବେଦନକୁ ଶୀଘ୍ର କରେ।" },
         roof: { title: "ଛାତର ଫଟୋ (2ରୁ 4)", help: "ଛାତର ସ୍ପଷ୍ଟ ଫଟୋ, ଯେଉଁଥିରେ ଖାଲି ସ୍ଥାନ ଏବଂ ପାଣି ଟାଙ୍କି କିମ୍ବା କୌଣସି ବାଧା ଦେଖାଯାଉଥିବ।" },
       },
       maskedLink: "ମାସ୍କଡ ଆଧାର କିପରି ପାଇବେ",
+      optional: "ଇଚ୍ଛାଧୀନ",
       noOtp: "କେବେ ବି ପାସୱାର୍ଡ, PIN କିମ୍ବା OTP ଅଂଶୀଦାର କରନ୍ତୁ ନାହିଁ।",
       add: "ଅପଲୋଡ କରନ୍ତୁ",
       addMore: "ଫଟୋ ଯୋଡ଼ନ୍ତୁ",
@@ -317,8 +325,9 @@ export const APPLY: Record<Lang, Copy> = {
       errSize: "ଏହି ଫାଇଲ ବହୁତ ବଡ଼। ଦୟାକରି 4 MB ପର୍ଯ୍ୟନ୍ତ ଫାଇଲ ଅପଲୋଡ କରନ୍ତୁ, କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ।",
       errNet: "ଅପଲୋଡ ହେଲା ନାହିଁ। ଦୟାକରି ଇଣ୍ଟରନେଟ ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
       errTooMany: "ଆପଣ ଛାତର 4ଟି ପର୍ଯ୍ୟନ୍ତ ଫଟୋ ଅପଲୋଡ କରିପାରିବେ।",
+      errEmpty: "ଏହି ଫାଇଲ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ। ଏହା OneDrive କିମ୍ବା Google Driveରେ ଥିଲେ ପ୍ରଥମେ ଡାଉନଲୋଡ କରନ୍ତୁ, କିମ୍ବା ଫଟୋ ନିଅନ୍ତୁ।",
       submit: "ମୋର ଆବେଦନ ଦାଖଲ କରନ୍ତୁ",
-      missing: "ଦାଖଲ କରିବା ପାଇଁ ଦୟାକରି ସମସ୍ତ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ।",
+      missing: "ଦାଖଲ କରିବା ପାଇଁ ଦୟାକରି ଆବଶ୍ୟକ ଡକ୍ୟୁମେଣ୍ଟ ଅପଲୋଡ କରନ୍ତୁ।",
     },
     done: {
       say: "ଧନ୍ୟବାଦ, {first}! ଆମେ ଆପଣଙ୍କ ଡକ୍ୟୁମେଣ୍ଟ ପାଇଗଲୁ। ଆମ ଟିମ ଏହାକୁ ଯାଞ୍ଚ କରି 1 କାର୍ଯ୍ୟ ଦିବସ ମଧ୍ୟରେ ଆପଣଙ୍କୁ କଲ କରିବ।",

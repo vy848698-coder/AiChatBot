@@ -99,12 +99,14 @@ ${body}
 
 const heading = (t: string) => `<div style="margin:24px 0 10px;font-size:13px;font-weight:700;color:#1fa971;text-transform:uppercase;letter-spacing:1px;">${esc(t)}</div>`;
 
-function docLines(lang: Lang, s: ApplyState) {
+// sentOnly: leave out optional documents the customer did not send.
+function docLines(lang: Lang, s: ApplyState, sentOnly = false) {
   const items = APPLY[lang].docs.items;
-  return DOC_IDS.map((id) => {
+  return DOC_IDS.flatMap((id) => {
     const n = s.docs.filter((d) => d.type === id).length;
+    if (sentOnly && !n) return [];
     // "Rooftop photos (2 to 4)" → "Rooftop photos": the count is shown instead.
-    return { title: n > 1 ? items[id].title.replace(/\s*\([^)]*\)\s*$/, "") : items[id].title, n };
+    return [{ title: n > 1 ? items[id].title.replace(/\s*\([^)]*\)\s*$/, "") : items[id].title, n }];
   });
 }
 
@@ -113,7 +115,7 @@ export function applyCustomerEmail(L: Lead, lang: Lang, s: ApplyState) {
   const done = APPLY[lang].done;
   const first = L.name.trim().split(/\s+/)[0] || "";
   const vars = { name: first, mail: MAIL, phone: PHONE.show };
-  const docs = docLines(lang, s);
+  const docs = docLines(lang, s, true);
 
   const docRows = docs
     .map(({ title, n }) => `<tr><td style="padding:7px 0;border-bottom:1px solid #edf2ef;font-size:15px;color:#10201a;">
@@ -194,7 +196,7 @@ export function applyTeamEmail(L: Lead, lang: Lang, s: ApplyState) {
 ${heading("Customer")}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map(row).join("")}</table>
 ${heading("Documents received")}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${docs.map(({ title, n }) => row([title, String(n)])).join("")}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${docs.map(({ title, n }) => row([title, n ? String(n) : "Not given"])).join("")}</table>
 <div style="margin-top:24px;"><a href="${DASHBOARD}" style="display:inline-block;background:#3ecf8e;color:#05140c;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 22px;">Open Solar Saathi Leads</a></div>
 <div style="margin-top:16px;font-size:13px;color:#6b7b74;">For the customer's privacy, documents are not attached to emails. Reply to this email to write to the customer.</div>`;
 
@@ -204,7 +206,7 @@ ${heading("Documents received")}
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
     "Documents received:",
-    ...docs.map(({ title, n }) => `${title}: ${n}`),
+    ...docs.map(({ title, n }) => `${title}: ${n || "Not given"}`),
     "",
     `Check and verify them in the dashboard: ${DASHBOARD}`,
     "Documents are not attached to emails.",

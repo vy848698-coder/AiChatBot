@@ -780,11 +780,13 @@ export function FlowScreen({
   };
 
   const docError = (err: string) =>
-    err === "too_large" ? A.docs.errSize : err === "file_type" ? A.docs.errType : err === "too_many" ? A.docs.errTooMany : A.docs.errNet;
+    err === "too_large" ? A.docs.errSize : err === "file_type" ? A.docs.errType : err === "too_many" ? A.docs.errTooMany : err === "empty" ? A.docs.errEmpty : A.docs.errNet;
 
   const uploadDoc = async (doc: DocId, file: File) => {
     setDocErrors((e) => ({ ...e, [doc]: undefined }));
-    if (file.size > DOC_MAX_MB * 1024 * 1024) return setDocErrors((e) => ({ ...e, [doc]: A.docs.errSize }));
+    const mb = `${(file.size / 1024 / 1024).toFixed(1)} MB`;
+    if (file.size > DOC_MAX_MB * 1024 * 1024) return setDocErrors((e) => ({ ...e, [doc]: `${A.docs.errSize} (${mb})` }));
+    if (file.size === 0) return setDocErrors((e) => ({ ...e, [doc]: A.docs.errEmpty }));
     setUploading((u) => ({ ...u, [doc]: true }));
     const form = new FormData();
     form.set("lead", JSON.stringify(leadRef.current));
@@ -801,7 +803,10 @@ export function FlowScreen({
       return;
     }
     sfx.error();
-    setDocErrors((e) => ({ ...e, [doc]: docError(data && !data.ok ? data.error : res?.status === 413 ? "too_large" : "network") }));
+    const err = data && !data.ok ? data.error : res?.status === 413 ? "too_large" : "network";
+    // The size and the server's reason, so a failed upload can be reported exactly.
+    console.warn(`[apply] upload ${doc} failed: HTTP ${res?.status ?? "-"} ${err}`, { name: file.name, type: file.type, size: file.size, reply: data });
+    setDocErrors((e) => ({ ...e, [doc]: `${docError(err)} (${file.type || "?"}, ${mb}, ${res?.status ?? "offline"} ${err})` }));
   };
 
   const removeDoc = async (id: number) => {

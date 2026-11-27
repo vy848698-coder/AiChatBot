@@ -23,8 +23,9 @@ export async function POST(request: Request) {
   let form: FormData;
   try {
     form = await request.formData();
-  } catch {
-    return Response.json({ ok: false, error: "too_large" }, { status: 413 });
+  } catch (err) {
+    console.error("[apply] upload: unreadable form:", err instanceof Error ? err.message : String(err));
+    return Response.json({ ok: false, error: "bad_form" }, { status: 400 });
   }
   let raw: Record<string, unknown> = {};
   try {
@@ -44,8 +45,10 @@ export async function POST(request: Request) {
   const r = rateLimit(`upload|${clientIp(request)}`, 60, 3600_000);
   if (!r.ok) return Response.json({ ok: false, error: "limit" }, { status: 429 });
 
-  if (file.size <= 0 || file.size > DOC_MAX_MB * 1024 * 1024) return Response.json({ ok: false, error: "too_large" }, { status: 413 });
+  if (file.size > DOC_MAX_MB * 1024 * 1024) return Response.json({ ok: false, error: "too_large" }, { status: 413 });
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // 0 bytes: e.g. a cloud-only file (OneDrive/Google Drive) the phone or PC didn't download.
+  if (bytes.length === 0) return Response.json({ ok: false, error: "empty" }, { status: 400 });
   const k = kind(bytes.subarray(0, 8));
   if (!k) return Response.json({ ok: false, error: "file_type" }, { status: 415 });
 
