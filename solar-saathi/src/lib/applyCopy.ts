@@ -361,5 +361,6 @@ export function consentText(lang: Lang): string {
   ].join("\n");
 }
 
-// UIDAI's own explanation of masked Aadhaar and how to download it.
-export const MASKED_AADHAAR_URL = "https://www.uidai.gov.in/283-faqs/aadhaar-online-services/e-aadhaar/1887-what-is-masked-aadhaar.html";
+// UIDAI's own e-Aadhaar download (myAadhaar). The customer ticks "Do you want
+// a masked Aadhaar?" there to get the copy showing only the last 4 digits.
+export const MASKED_AADHAAR_URL = "https://myaadhaarbeta.uidai.gov.in/genericDownloadAadhaar/en";
