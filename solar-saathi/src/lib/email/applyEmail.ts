@@ -172,7 +172,9 @@ ${heading(c.next)}
 
 const LANG_NAME: Record<Lang, string> = { en: "English", hi: "Hindi", or: "Odia" };
 
-export function applyTeamEmail(L: Lead, lang: Lang, s: ApplyState) {
+// files: how many documents are attached, and the ones that were not (too
+// large for one email, or not readable); those are in the dashboard only.
+export function applyTeamEmail(L: Lead, lang: Lang, s: ApplyState, files: { attached: number; left: string[] } = { attached: 0, left: [] }) {
   const d = s.details;
   const place = [L.district, L.state].filter(Boolean).join(", ");
   const docs = docLines("en", s);
@@ -187,6 +189,9 @@ export function applyTeamEmail(L: Lead, lang: Lang, s: ApplyState) {
     ["Name on bill", d?.nameOnBill || "—"],
     ["Language", LANG_NAME[lang]],
   ];
+  const filesNote = files.attached
+    ? `${files.attached} document file${files.attached > 1 ? "s are" : " is"} attached to this email.${files.left.length ? ` Not attached (too large for one email), open in the dashboard: ${files.left.join(", ")}.` : ""} They contain the customer's Aadhaar and bank details: please don't forward this email.`
+    : "The documents are in the dashboard (they could not be attached to this email).";
   const subject = `Solar application submitted: ${L.name}${place ? ` · ${place}` : ""}`;
   const row = ([k, v]: [string, string]) => `<tr>
 <td valign="top" style="width:38%;padding:9px 12px 9px 0;border-bottom:1px solid #edf2ef;font-size:14px;color:#6b7c75;">${esc(k)}</td>
@@ -198,7 +203,7 @@ ${heading("Customer")}
 ${heading("Documents received")}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${docs.map(({ title, n }) => row([title, n ? String(n) : "Not given"])).join("")}</table>
 <div style="margin-top:24px;"><a href="${DASHBOARD}" style="display:inline-block;background:#3ecf8e;color:#05140c;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 22px;">Open Solar Saathi Leads</a></div>
-<div style="margin-top:16px;font-size:13px;color:#6b7b74;">For the customer's privacy, documents are not attached to emails. Reply to this email to write to the customer.</div>`;
+<div style="margin-top:16px;font-size:13px;color:#6b7b74;">${esc(filesNote)} Reply to this email to write to the customer.</div>`;
 
   const text = [
     "Solar application submitted",
@@ -209,7 +214,7 @@ ${heading("Documents received")}
     ...docs.map(({ title, n }) => `${title}: ${n || "Not given"}`),
     "",
     `Check and verify them in the dashboard: ${DASHBOARD}`,
-    "Documents are not attached to emails.",
+    filesNote,
   ].join("\n");
 
   return { subject, html: frame("en", "Solar application submitted", `${L.name} · +91 ${L.mobile}`, body, "Solar Saathi · Clans Machina"), text };

@@ -68,7 +68,16 @@ export type SendResult = { ok: true; preview?: string } | { ok: false; reason: "
 export const sendCodeEmail = (to: string, code: string, lang: Lang, name: string) => sendMail({ to, ...codeEmail(code, lang, name) });
 
 // Any email through the configured SMTP (used for the code and lead emails).
-export async function sendMail(mail: { to: string | string[]; subject: string; html: string; text: string; replyTo?: string }): Promise<SendResult> {
+export type MailAttachment = { filename: string; content: Buffer; contentType: string };
+
+export async function sendMail(mail: {
+  to: string | string[];
+  subject: string;
+  html: string;
+  text: string;
+  replyTo?: string;
+  attachments?: MailAttachment[];
+}): Promise<SendResult> {
   const to = Array.isArray(mail.to) ? mail.to.join(", ") : mail.to;
   try {
     const { transport: t, from } = await transport();
@@ -79,6 +88,7 @@ export async function sendMail(mail: { to: string | string[]; subject: string; h
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
+      attachments: mail.attachments,
       headers: { "X-Entity-Ref-ID": `${Date.now()}` }, // stops Gmail threading every email into one conversation
     });
     if (info.rejected?.length) return { ok: false, reason: "rejected" };

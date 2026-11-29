@@ -1,7 +1,8 @@
 // Server only: the "Apply now" application lives on the website's server
 // (saathi_apply.php next to save_saathi_lead.php), because Vercel can't keep
 // files. Every call carries the shared key, like the lead save. The files are
-// stored there outside the web root and are never emailed or sent on WhatsApp.
+// stored there outside the web root; the owner sees them in the dashboard and
+// gets them attached to the "application submitted" email (never WhatsApp).
 
 import { createHmac } from "node:crypto";
 
@@ -37,6 +38,29 @@ export function uploadTicket(journey: string, doc: string): { url: string; token
   const exp = Math.floor(Date.now() / 1000) + 15 * 60;
   const mac = createHmac("sha256", key).update(`upload|${journey}|${doc}|${exp}`).digest("hex");
   return { url: `${url}?action=upload`, token: `${exp}.${mac}` };
+}
+
+// One stored document's bytes (for attaching to the owner's email), or null.
+export async function fetchApplyDoc(journey: string, id: number): Promise<Buffer | null> {
+  const url = applyApi();
+  const key = process.env.SAATHI_LEAD_KEY;
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(`${url}?action=file`, {
+      method: "POST",
+      headers: { "X-Saathi-Key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ journey, id }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok || (res.headers.get("content-type") ?? "").includes("json")) {
+      console.error(`[apply] file ${id}: HTTP ${res.status}`);
+      return null;
+    }
+    return Buffer.from(await res.arrayBuffer());
+  } catch (err) {
+    console.error(`[apply] file ${id}:`, (err as Error).message);
+    return null;
+  }
 }
 
 export async function callApply(action: string, body: Record<string, unknown> | FormData): Promise<ApplyResult> {

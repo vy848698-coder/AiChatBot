@@ -8,15 +8,19 @@
 // stored is exactly what the customer was shown.
 
 import { APPLY, CONSENT_VERSION, DOC_IDS, consentText } from "@/lib/applyCopy";
-import { callApply, uploadTicket, type ApplyState } from "@/lib/applyStore";
+import { after } from "next/server";
+import { callApply, fetchApplyDoc, uploadTicket, type ApplyState } from "@/lib/applyStore";
 import { leadEmailTo } from "@/lib/email/leadEmail";
 import { applyCustomerEmail, applyTeamEmail } from "@/lib/email/applyEmail";
-import { mailMode, sendMail, type SendResult } from "@/lib/email/mailer";
+import { mailMode, sendMail, type MailAttachment, type SendResult } from "@/lib/email/mailer";
 import type { Lang } from "@/lib/i18n";
 import type { Lead } from "@/lib/lead";
 import { isJourney, verifiedLead } from "@/lib/leadCheck";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { alertsOn, sendOwnerAlert } from "@/lib/whatsappAlert";
+
+// Submit sends the emails after replying; attaching the documents can take a while.
+export const maxDuration = 60;
 
 const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
       return reply(await callApply("remove", { journey, id: Number(body.id) || 0 }));
     case "submit": {
       const res = await callApply("submit", { journey });
-      if (res.ok) await tellOwner(lead, lang, res);
+      if (res.ok) after(() => tellOwner(lead, lang, journey, res));
       return reply(res);
     }
   }
@@ -77,8 +81,8 @@ function reply(res: Awaited<ReturnType<typeof callApply>>) {
 
 // On submit: WhatsApp + email to the team, and a confirmation email to the
 // customer (in their language, only to an email they verified). The
-// documents themselves stay on the website's server (dashboard only).
-async function tellOwner(L: Lead, lang: Lang, s: ApplyState) {
+// documents are attached to the team email (up to 18 MB) and are in the dashboard.
+async function tellOwner(L: Lead, lang: Lang, journey: string, s: ApplyState) {
   const labels = APPLY.en.docs.items;
   const count = (id: string) => s.docs.filter((d) => d.type === id).length;
   const list = DOC_IDS.map((id) => `${labels[id].title}: ${count(id)}`).join("\n");
@@ -92,9 +96,42 @@ async function tellOwner(L: Lead, lang: Lang, s: ApplyState) {
   };
   await Promise.all([
     alertsOn() ? sendOwnerAlert(`📄 ${text}`).catch(() => null) : null,
-    mail ? sendMail({ to: leadEmailTo(), replyTo: L.email || undefined, ...applyTeamEmail(L, lang, s) }).then(log("team")) : null,
+    mail ? teamEmailWithFiles(L, lang, journey, s).then(log("team")) : null,
     mail && L.email
       ? sendMail({ to: L.email, replyTo: leadEmailTo()[0], ...applyCustomerEmail(L, lang, s) }).then(log("customer"))
       : null,
   ]);
+}
+
+// Gmail takes 25 MB per email, and attachments grow by a third when sent:
+// up to 18 MB of files go in, in document order; the rest stay in the dashboard.
+const ATTACH_MAX_BYTES = 18 * 1024 * 1024;
+const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" };
+
+async function teamEmailWithFiles(L: Lead, lang: Lang, journey: string, s: ApplyState): Promise<SendResult> {
+  const labels = APPLY.en.docs.items;
+  const short = (id: string) => labels[id as keyof typeof labels]?.title.replace(/\s*\([^)]*\)\s*$/, "") ?? id;
+  const docs = DOC_IDS.flatMap((id) => s.docs.filter((d) => d.type === id));
+  const attachments: MailAttachment[] = [];
+  const left: string[] = [];
+  let total = 0;
+  for (const d of docs) {
+    const same = docs.filter((x) => x.type === d.type);
+    const name = same.length > 1 ? `${short(d.type)} ${same.indexOf(d) + 1}` : short(d.type);
+    const bytes = total + d.size <= ATTACH_MAX_BYTES ? await fetchApplyDoc(journey, d.id) : null;
+    if (!bytes) {
+      left.push(name);
+      continue;
+    }
+    total += bytes.length;
+    attachments.push({ filename: `${name} - ${L.name}.${EXT[d.mime] ?? "bin"}`.replace(/[\\/:*?"<>|]+/g, "_"), content: bytes, contentType: d.mime });
+  }
+  const mail = applyTeamEmail(L, lang, s, { attached: attachments.length, left });
+  const sent = await sendMail({ to: leadEmailTo(), replyTo: L.email || undefined, ...mail, attachments });
+  // Refused as too big, or the connection dropped mid-way: send it without the files.
+  if (!sent.ok && attachments.length) {
+    console.error("[apply] team email with files not sent; sending without them");
+    return sendMail({ to: leadEmailTo(), replyTo: L.email || undefined, ...applyTeamEmail(L, lang, s) });
+  }
+  return sent;
 }
